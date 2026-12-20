@@ -16,6 +16,7 @@
 - [ ] `pt migrate --dry-run`: preview script/config changes and remove unused tooling only after checking build, dev, workspace and release scripts.
 - [x] `pt typecheck`: reuse the existing lint task selection.
 - [x] `pt lint --fix`: apply safe fixes and format the project.
-- [ ] `pt init tsconfig` and `pt init changesets`: bootstrap the presets and release workflow.
+- [x] `pt init changesets`: bootstrap the release workflow.
+- [ ] `pt init tsconfig`: bootstrap the shared presets.
 - [ ] Explore `lint.extra` for named project checks (e.g. Go) and hook configuration. Keep full-project lint and typechecking as the default.
 - [ ] Consider an explicit way to opt out of individual automatic ignore patterns.

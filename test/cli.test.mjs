@@ -211,6 +211,76 @@ test("format --check fails if the project's formatter cannot start", t => {
 	assert.match(result.stderr, /missing-formatter/);
 });
 
+test("init changesets creates a usable setup and preserves overrides on rerun", t => {
+	const { cwd, git, pt, env } = project(t, {
+		name: "sample",
+		version: "1.0.0",
+		publishConfig: { access: "public" },
+		scripts: { build: "tsdown", lint: "pt lint", "changeset:version": "custom-version" },
+	});
+	git("init", "-q", "-b", "main");
+	writeFileSync(join(cwd, "bun.lock"), "");
+	const setup = pt("init", "changesets", "--no-install");
+	assert.equal(setup.status, 0, setup.stdout + setup.stderr);
+	const configPath = join(cwd, ".changeset/config.json");
+	const manifestPath = join(cwd, "package.json");
+	const manifest = readFileSync(manifestPath, "utf8");
+	const config = readFileSync(configPath, "utf8");
+	assert.equal(JSON.parse(config).baseBranch, "main");
+	assert.equal(JSON.parse(config).access, "public");
+	assert.deepEqual(JSON.parse(manifest).scripts, {
+		build: "tsdown",
+		lint: "pt lint",
+		changeset: "changeset",
+		"changeset:version": "custom-version",
+		"changeset:publish": "bun run build && bun run lint && changeset publish",
+	});
+	assert.equal(existsSync(join(cwd, ".husky")), false);
+	git("add", ".");
+	git(
+		"-c",
+		"user.name=Tester",
+		"-c",
+		"user.email=test@example.com",
+		"-c",
+		"commit.gpgSign=false",
+		"commit",
+		"-qm",
+		"init",
+	);
+	writeFileSync(join(cwd, ".changeset/patch.md"), '---\n"sample": patch\n---\n\nFix.\n');
+	const rerun = pt("init", "changesets", "--no-install", "--base-branch", "other");
+	assert.equal(rerun.status, 0, rerun.stderr);
+	assert.equal(readFileSync(configPath, "utf8"), config);
+	assert.equal(readFileSync(manifestPath, "utf8"), manifest);
+	const bin = fileURLToPath(import.meta.resolve("@changesets/cli/bin.js"));
+	const status = execFileSync(process.execPath, [bin, "status"], { cwd, env, encoding: "utf8" });
+	assert.match(status, /sample/);
+});
+
+test("init changesets adds the CLI at a pnpm workspace root and keeps the new dependency", t => {
+	const { cwd, pt } = project(t);
+	writeFileSync(join(cwd, "pnpm-workspace.yaml"), "packages: ['packages/*']\n");
+	const bin = join(cwd, "node_modules/.bin");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(
+		join(bin, "pnpm"),
+		`#!/usr/bin/env node
+		if (process.argv.slice(2).join(" ") !== "add -D -w @changesets/cli") process.exit(1);
+		require("node:fs").writeFileSync("package.json", '{"devDependencies":{"@changesets/cli":"^3.0.0"}}');
+	`,
+		{ mode: 0o755 },
+	);
+	const setup = pt("init", "changesets", "--base-branch", "trunk", "--access", "public");
+	assert.equal(setup.status, 0, setup.stdout + setup.stderr);
+	const config = JSON.parse(readFileSync(join(cwd, ".changeset/config.json"), "utf8"));
+	assert.equal(config.baseBranch, "trunk");
+	assert.equal(config.access, "public");
+	const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+	assert.equal(pkg.devDependencies["@changesets/cli"], "^3.0.0");
+	assert.equal(pkg.scripts["changeset:publish"], "changeset publish");
+});
+
 test("init ci runs Playwright through the existing script exactly once and stops", async t => {
 	const original = process.cwd();
 	t.after(() => process.chdir(original));

@@ -13,10 +13,11 @@ export const init: CommandDef = defineCommand({
 	},
 	subCommands: {
 		ci: () => import("./init/ci.js").then(mod => mod.initCi),
+		changesets: () => import("./init/changesets.js").then(mod => mod.initChangesets),
 	},
 	async run({ rawArgs }) {
-		// Citty runs the parent after a subcommand, even when CI setup was skipped.
-		if (rawArgs.includes("ci")) {
+		// Citty also runs the parent after a subcommand.
+		if (rawArgs.length > 0) {
 			return;
 		}
 

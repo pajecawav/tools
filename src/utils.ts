@@ -18,6 +18,21 @@ const findProjectRoot = (): string | null => {
 
 export type PackageManager = "pnpm" | "bun" | "yarn" | "npm";
 
+const detectPackageManager = (root: string | null, field: unknown): PackageManager => {
+	const manager = typeof field === "string" ? field.split("@")[0] : undefined;
+	if (manager === "pnpm" || manager === "bun" || manager === "yarn" || manager === "npm") {
+		return manager;
+	}
+	const hasFile = (name: string) => root && fs.existsSync(path.join(root, name));
+	if (hasFile("pnpm-lock.yaml") || hasFile("pnpm-workspace.yaml")) {
+		return "pnpm";
+	}
+	if (hasFile("bun.lock") || hasFile("bun.lockb")) {
+		return "bun";
+	}
+	return hasFile("yarn.lock") ? "yarn" : "npm";
+};
+
 export interface Project {
 	root: string | null;
 	isPrivate: boolean;
@@ -37,14 +52,11 @@ export const getProject = (): Project => {
 		[pkg["dependencies"], pkg["devDependencies"]].some(
 			deps => typeof deps === "object" && deps !== null && Object.hasOwn(deps, name),
 		);
-	const pm = pkg["packageManager"];
-	const manager = typeof pm === "string" ? pm.split("@")[0] : undefined;
 	const scripts = pkg["scripts"];
 	return {
 		root,
 		isPrivate: pkg["private"] === true,
-		packageManager:
-			manager === "pnpm" || manager === "bun" || manager === "yarn" ? manager : "npm",
+		packageManager: detectPackageManager(root, pkg["packageManager"]),
 		formatter: has("oxfmt") ? "oxfmt" : has("prettier") ? "prettier" : null,
 		scripts:
 			typeof scripts === "object" && scripts !== null

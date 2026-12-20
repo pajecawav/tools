@@ -48,6 +48,14 @@ Husky dependency until they upgrade.
 - `pt init ci` generates `.github/workflows/ci.yml` for pnpm or Bun. It expects
   `build` and `lint` scripts and can include `test` and Playwright (`e2e`, `test:e2e`,
   or `test` running `playwright test`). It prompts before overwriting an existing workflow.
+- `pt init changesets` installs `@changesets/cli` as a dev dependency if missing
+  (skip with `--no-install`). It creates `.changeset/config.json` and adds missing
+  `changeset`, `changeset:version` and `changeset:publish` scripts. The publish
+  script runs `build` and `lint` first when defined. Existing scripts and config
+  files are preserved. The base branch comes from `origin/HEAD` or local `main`/`master`,
+  falling back to `master`. Access defaults to `restricted` unless `publishConfig.access`
+  is `public`. Override either when creating a config, for example:
+  `pt init changesets --base-branch main --access public`.
 
 ## Configuration
 
