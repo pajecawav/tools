@@ -20,4 +20,4 @@
 - [ ] `pt init tsconfig`: bootstrap the shared presets.
 - [x] Add `lint.extra` for named project checks with optional fixes and pre-commit checks.
 - [x] Configure Git hooks. Keep full-project lint and typechecking as the default.
-- [ ] Consider an explicit way to opt out of individual automatic ignore patterns.
+- [x] Support per-group `autoIgnore` overrides in Oxlint and Oxfmt.

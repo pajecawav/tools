@@ -3,7 +3,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import defu from "defu";
 import type { OxfmtConfig } from "oxfmt";
-import { projectIgnorePatterns } from "../../utils.js";
+import { projectIgnorePatterns, type IgnoreOptions } from "../../utils.js";
 
 const CONFIG_FILE_NAME = "oxfmt.config.ts";
 const CONFIG_TEMPLATE = `
@@ -40,12 +40,15 @@ const defaultConfig: OxfmtConfig = {
 	],
 };
 
-export const defineOxfmtConfig = (config?: OxfmtConfig): OxfmtConfig => {
+export const defineOxfmtConfig = ({
+	autoIgnore,
+	...config
+}: OxfmtConfig & IgnoreOptions = {}): OxfmtConfig => {
 	const merged = defu(config, defaultConfig);
 
 	return {
 		...merged,
-		ignorePatterns: projectIgnorePatterns(merged.ignorePatterns),
+		ignorePatterns: projectIgnorePatterns(merged.ignorePatterns, autoIgnore),
 	};
 };
 

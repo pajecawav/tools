@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { runCommand } from "citty";
 import { consola } from "consola";
 import { init } from "../dist/cli/commands/init.mjs";
+import { defineOxfmtConfig, defineOxlintConfig } from "../dist/index.mjs";
 
 const cli = fileURLToPath(new URL("../dist/cli/index.mjs", import.meta.url));
 
@@ -238,6 +239,33 @@ test("both tools skip nested build and test output but still check sources", t =
 	const broken = pt("lint");
 	assert.equal(broken.status, 1);
 	assert.match(broken.stderr, /Failed: oxlint, format/);
+});
+
+test("ignore groups can be disabled or forced without leaking options or changing local rules", t => {
+	const { cwd } = project(t, { devDependencies: { nitro: "*", playwright: "*" } });
+	const original = process.cwd();
+	t.after(() => process.chdir(original));
+	process.chdir(cwd);
+	for (const define of [defineOxlintConfig, defineOxfmtConfig]) {
+		const ignorePatterns = ["**/coverage", "!examples/coverage", "**/custom"];
+		const config = define({
+			autoIgnore: { dist: false, playwright: false, cssModules: true },
+			ignorePatterns,
+		});
+		assert.equal("autoIgnore" in config, false);
+		assert.deepEqual(config.ignorePatterns, [
+			"**/.vercel",
+			"**/.output",
+			"**/.nitro",
+			"**/*.module.css.d.ts",
+			...ignorePatterns,
+		]);
+		assert.deepEqual(
+			define({ autoIgnore: false, ignorePatterns }).ignorePatterns,
+			ignorePatterns,
+		);
+		assert.ok(define().ignorePatterns.includes("**/playwright-report"));
+	}
 });
 
 test("staged checks unchanged importers, even without a formatter", t => {

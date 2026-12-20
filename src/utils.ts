@@ -106,25 +106,43 @@ export const resolveTypecheck = (
 	return hasTsconfigReferences(project.root) ? ["-b", "--noEmit"] : ["--noEmit"];
 };
 
-export const projectIgnorePatterns = (custom: string[] = []): string[] => {
+const ignoreGroups = {
+	dist: ["**/dist"],
+	coverage: ["**/coverage"],
+	vercel: ["**/.vercel"],
+	nitro: ["**/.output", "**/.nitro"],
+	cssModules: ["**/*.module.css.d.ts"],
+	tanstackRouter: ["**/routeTree.gen.ts"],
+	playwright: ["**/test-results", "**/playwright-report", "**/blob-report"],
+} as const;
+
+type IgnoreGroup = keyof typeof ignoreGroups;
+export interface IgnoreOptions {
+	/** Override individual detected groups, or disable all built-in ignores. */
+	autoIgnore?: false | Partial<Record<IgnoreGroup, boolean>>;
+}
+
+export const projectIgnorePatterns = (
+	custom: string[] = [],
+	autoIgnore: IgnoreOptions["autoIgnore"] = {},
+): string[] => {
+	if (autoIgnore === false) {
+		return [...custom];
+	}
 	const { has } = getProject();
-	const patterns = ["**/dist", "**/coverage", "**/.vercel"];
-
-	if (has("nitro")) {
-		patterns.push("**/.output", "**/.nitro");
-	}
-
-	if (has("happy-css-modules")) {
-		patterns.push("**/*.module.css.d.ts");
-	}
-
-	if (has("@tanstack/react-router") || has("@tanstack/router-plugin")) {
-		patterns.push("**/routeTree.gen.ts");
-	}
-
-	if (has("@playwright/test") || has("playwright")) {
-		patterns.push("**/test-results", "**/playwright-report", "**/blob-report");
-	}
+	const patterns: string[] = [];
+	const include = (group: IgnoreGroup, detected = true) => {
+		if (autoIgnore[group] ?? detected) {
+			patterns.push(...ignoreGroups[group]);
+		}
+	};
+	include("dist");
+	include("coverage");
+	include("vercel");
+	include("nitro", has("nitro"));
+	include("cssModules", has("happy-css-modules"));
+	include("tanstackRouter", has("@tanstack/react-router") || has("@tanstack/router-plugin"));
+	include("playwright", has("@playwright/test") || has("playwright"));
 
 	// Keep the order of caller patterns, including negations.
 	return [...patterns.filter(pattern => !custom.includes(pattern)), ...custom];

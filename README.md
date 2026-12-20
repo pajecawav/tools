@@ -123,6 +123,8 @@ Managed scripts call `pt hook <name> -- "$@"`, so edits to commands take effect
 immediately. Each command runs in its own `sh` with Git arguments available as
 `"$1"`, `"$2"`, etc. A nonzero exit stops the sequence.
 
+### Standalone configs
+
 Each tool also has a standalone factory: `defineOxfmtConfig`, `defineOxlintConfig`,
 `definePrettierConfig`, `defineLintStagedConfig` and `defineCommitlintConfig`.
 Use the last one in the project's Commitlint config.
@@ -132,6 +134,7 @@ Use the last one in the project's Commitlint config.
 import { defineOxlintConfig } from "@pajecawav/tools";
 
 export default defineOxlintConfig({
+    autoIgnore: { dist: false, playwright: true },
     ignorePatterns: ["src/generated"],
     rules: { "no-console": "warn" },
 });
@@ -140,6 +143,11 @@ export default defineOxlintConfig({
 Oxlint and Oxfmt skip `dist`, `coverage` and `.vercel` at any depth. They also
 detect Nitro output, generated CSS module declarations, TanStack route trees
 and Playwright reports from the project's dependencies. Local patterns go last.
+Both factories accept `autoIgnore: false` to disable all built-ins, or per-group
+booleans for `dist`, `coverage`, `vercel`, `nitro`, `cssModules`, `tanstackRouter`
+and `playwright`. Omitted groups retain detection. Use `true` to force a group
+when the dependency only appears in a workspace package. Explicit `ignorePatterns`
+are always kept, as are the tools' own ignore rules.
 
 ## Development
 
