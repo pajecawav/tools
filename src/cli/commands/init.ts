@@ -14,7 +14,12 @@ export const init: CommandDef = defineCommand({
 	subCommands: {
 		ci: () => import("./init/ci.js").then(mod => mod.initCi),
 	},
-	async run() {
+	async run({ rawArgs }) {
+		// Citty runs the parent after a subcommand, even when CI setup was skipped.
+		if (rawArgs.includes("ci")) {
+			return;
+		}
+
 		const formatter = await consola
 			.prompt("Which formatter would you like to use?", {
 				type: "select",

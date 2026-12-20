@@ -3,7 +3,7 @@ import type { CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import { ciWorkflowExists, writeCiWorkflow, type CiWorkflowOptions } from "#/src/tools/ci/index.js";
-import { getPackageManager, packageIsInstalled } from "#/src/utils.js";
+import { getPackageJson, getPackageManager, packageIsInstalled } from "#/src/utils.js";
 
 export const initCi: CommandDef = defineCommand({
 	meta: {
@@ -27,19 +27,34 @@ export const initCi: CommandDef = defineCommand({
 			})
 			.catch(() => process.exit(1));
 
-		const test = await consola
-			.prompt("Add a test step?", {
-				type: "confirm",
-				initial: packageIsInstalled("vitest"),
-			})
-			.catch(() => process.exit(1));
+		const scripts = getPackageJson()?.["scripts"];
+		const hasScripts = typeof scripts === "object" && scripts !== null;
+		const testCommand = hasScripts && "test" in scripts ? scripts.test : undefined;
+		const e2eScript =
+			hasScripts && "e2e" in scripts
+				? "e2e"
+				: hasScripts && "test:e2e" in scripts
+					? "test:e2e"
+					: typeof testCommand === "string" && /\bplaywright\s+test\b/.test(testCommand)
+						? "test"
+						: undefined;
 
-		const e2e = await consola
-			.prompt("Add a Playwright e2e step?", {
+		const test =
+			typeof testCommand === "string" &&
+			e2eScript !== "test" &&
+			(await consola.prompt("Add a test step?", {
+				type: "confirm",
+				initial: true,
+				cancel: "reject",
+			}));
+
+		const e2e =
+			e2eScript &&
+			(await consola.prompt(`Run Playwright via ${e2eScript}?`, {
 				type: "confirm",
 				initial: packageIsInstalled("@playwright/test"),
-			})
-			.catch(() => process.exit(1));
+				cancel: "reject",
+			}));
 
 		if (ciWorkflowExists()) {
 			const overwrite = await consola
@@ -59,7 +74,7 @@ export const initCi: CommandDef = defineCommand({
 		const workflowPath = await writeCiWorkflow({
 			packageManager: packageManagerAnswer === "bun" ? "bun" : "pnpm",
 			test,
-			e2e,
+			e2e: e2e ? e2eScript : undefined,
 			nodeVersionFile: fs.existsSync(".node-version"),
 			bunVersionFile: fs.existsSync(".bun-version"),
 		} satisfies CiWorkflowOptions);

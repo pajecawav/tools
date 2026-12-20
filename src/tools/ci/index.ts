@@ -5,7 +5,7 @@ import path from "node:path";
 export interface CiWorkflowOptions {
 	packageManager: "pnpm" | "bun";
 	test: boolean;
-	e2e: boolean;
+	e2e?: "e2e" | "test:e2e" | "test";
 	nodeVersionFile: boolean;
 	bunVersionFile: boolean;
 }
@@ -105,7 +105,7 @@ export const renderCiWorkflow = (options: CiWorkflowOptions): string => {
 			),
 		);
 		lines.push("");
-		lines.push(...run("E2E", pmRun("e2e")));
+		lines.push(...run("E2E", pmRun(options.e2e)));
 	}
 
 	lines.push("");
