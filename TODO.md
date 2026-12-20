@@ -3,7 +3,7 @@
 ## After the next release
 
 - [ ] Update consumers to the published version before removing direct Husky dependencies and redundant ignore patterns. Verify a fresh clone with both pnpm and Bun.
-- [ ] Use `ts-template` as the reference setup for new projects.
+- [x] Use `ts-template` as the reference setup for new projects (`pt lint` with explicit publint for a private package).
 
 ## Shared presets
 
