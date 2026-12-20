@@ -36,6 +36,8 @@ Husky dependency until they upgrade.
   reported; failed checks and runs with zero checks return a nonzero exit code.
   Install `publint` in publishable projects and build before linting so it checks
   the current distribution.
+- `pt typecheck` runs only the typecheck step from `pt lint`. It fails if the step
+  is disabled or unavailable and forwards the command's exit code.
 - `pt format [paths...]` writes changes. Use `pt format --check` for a read-only check.
 - `pt staged` formats staged files. For staged JS/TS it runs Oxlint and typechecking
   across the **whole project**, including unchanged importers. `pt staged --changeset`
@@ -59,7 +61,7 @@ export default defineConfig({
 });
 ```
 
-- `lint.typecheck` overrides the shell command for both `lint` and `staged`. Set it
+- `lint.typecheck` overrides the shell command for `lint`, `typecheck` and `staged`. Set it
   to `false` to disable the step. By default, projects with TypeScript run `tsc --noEmit`
   or `tsc -b --noEmit` when the root tsconfig has project references.
 - `lint.publint` defaults to `true` for non-private packages.

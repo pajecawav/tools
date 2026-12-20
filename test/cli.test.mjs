@@ -117,7 +117,33 @@ test("staged checks unchanged importers, even without a formatter", t => {
 	assert.equal(pt("staged").status, 0);
 });
 
-test("lint and staged both run a custom shell typecheck without staged filenames", t => {
+test("typecheck fails when unavailable and propagates custom exit codes", t => {
+	const { cwd, pt } = project(t, { devDependencies: { oxlint: "*" } });
+	assert.equal(pt("typecheck").status, 1);
+	const config = join(cwd, "tools.config.ts");
+	writeFileSync(config, "export default { lint: { typecheck: false } };");
+	assert.match(pt("typecheck").stderr, /disabled in tools\.config\.ts/);
+	writeFileSync(config, `export default { lint: { typecheck: 'node -e "process.exit(7)"' } };`);
+	assert.equal(pt("typecheck").status, 7);
+});
+
+test("typecheck checks referenced projects without running the other lint steps", t => {
+	const { cwd, pt } = project(t, { devDependencies: { typescript: "*", oxlint: "*" } });
+	const bin = join(cwd, "node_modules/.bin");
+	mkdirSync(bin, { recursive: true });
+	symlinkSync(new URL("../node_modules/.bin/tsc", import.meta.url), join(bin, "tsc"));
+	writeFileSync(join(cwd, "tsconfig.json"), '{"files":[],"references":[{"path":"./app.json"}]}');
+	writeFileSync(join(cwd, "app.json"), '{"files":["app.ts"]}');
+	writeFileSync(join(cwd, "app.ts"), "export const x: string = 42;");
+	const result = pt("typecheck");
+	assert.notEqual(result.status, 0);
+	assert.match(result.stdout + result.stderr, /TS2322/);
+	writeFileSync(join(cwd, "app.ts"), "export const x = 42;");
+	assert.equal(pt("typecheck").status, 0);
+	assert.equal(existsSync(join(cwd, "app.js")), false);
+});
+
+test("lint, typecheck and staged run the same custom command without filenames", t => {
 	const { cwd, git, pt } = project(t);
 	git("init", "-q");
 	writeFileSync(
@@ -134,11 +160,11 @@ test("lint and staged both run a custom shell typecheck without staged filenames
 	`,
 	);
 	git("add", "tools.config.ts", "package.json");
-	for (const command of ["lint", "staged"]) {
+	for (const command of ["lint", "typecheck", "staged"]) {
 		const result = pt(command);
 		assert.equal(result.status, 0, result.stdout + result.stderr);
 	}
-	assert.equal(readFileSync(join(cwd, "checks"), "utf8"), "xxxx");
+	assert.equal(readFileSync(join(cwd, "checks"), "utf8"), "xxxxxx");
 });
 
 test("format --check fails if the project's formatter cannot start", t => {

@@ -12,6 +12,7 @@ const main = defineCommand({
 		staged: () => import("./commands/staged.js").then(mod => mod.staged),
 		format: () => import("./commands/format.js").then(mod => mod.format),
 		lint: () => import("./commands/lint.js").then(mod => mod.lint),
+		typecheck: () => import("./commands/typecheck.js").then(mod => mod.typecheck),
 		prepare: () => import("./commands/prepare.js").then(mod => mod.prepare),
 		init: () => import("./commands/init.js").then(mod => mod.init),
 	},

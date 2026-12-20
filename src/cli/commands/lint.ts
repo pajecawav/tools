@@ -4,7 +4,8 @@ import { consola } from "consola";
 import type { TaskResult } from "#/src/cli/run.js";
 import { resolvePackageBin, runTask } from "#/src/cli/run.js";
 import { loadConfig } from "#/src/config.js";
-import { getProject, resolveTypecheck } from "#/src/utils.js";
+import { getProject } from "#/src/utils.js";
+import { runTypecheck } from "./typecheck.js";
 
 interface Step {
 	label: string;
@@ -66,26 +67,7 @@ export const lint: CommandDef = defineCommand({
 			skipReason: formatterBin ? undefined : "neither oxfmt nor prettier is installed",
 		});
 
-		const typecheck = resolveTypecheck(project, config.lint.typecheck);
-		let typecheckTask: Promise<TaskResult> | null = null;
-		let typecheckSkipReason: string | undefined;
-
-		if (typeof typecheck === "string") {
-			typecheckTask = runTask("typecheck", typecheck, [], { shell: true });
-		} else if (typecheck) {
-			typecheckTask = runTask("typecheck", resolvePackageBin("typescript", "tsc"), typecheck);
-		} else {
-			typecheckSkipReason =
-				config.lint.typecheck === false
-					? "disabled in tools.config.ts"
-					: "typescript is not installed";
-		}
-
-		steps.push({
-			label: "typecheck",
-			task: typecheckTask,
-			skipReason: typecheckSkipReason,
-		});
+		steps.push({ label: "typecheck", ...runTypecheck(project, config.lint) });
 
 		const publintEnabled = config.lint.publint ?? !project.isPrivate;
 		const publint =
