@@ -8,10 +8,10 @@ import { packageIsInstalled } from "#/src/utils.js";
 /**
  * Resolve a bin script of an installed package.
  * Falls back to the bare bin name when the package is not resolvable
- * from here (relying on `node_modules/.bin` in `PATH` of package scripts).
+ * from the project (relying on `node_modules/.bin` in `PATH` of package scripts).
  */
 export const resolvePackageBin = (packageName: string, binName: string = packageName): string => {
-	const require = createRequire(import.meta.url);
+	const require = createRequire(path.resolve("package.json"));
 
 	try {
 		const packageJsonPath = require.resolve(`${packageName}/package.json`);
@@ -103,5 +103,10 @@ export const runTask = (
 		})();
 	}
 
-	return child.then(result => ({ label, exitCode: result.exitCode ?? 1 }));
+	return child.then(result => {
+		if (result.exitCode === undefined) {
+			tagged.error(result.shortMessage);
+		}
+		return { label, exitCode: result.exitCode ?? 1 };
+	});
 };

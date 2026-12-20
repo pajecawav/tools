@@ -42,6 +42,10 @@ export const format: CommandDef<FormatArgs> = defineCommand<FormatArgs>({
 			},
 		);
 
-		process.exit(result.exitCode);
+		if (result.exitCode === undefined) {
+			throw result;
+		}
+
+		process.exitCode = result.exitCode;
 	},
 });

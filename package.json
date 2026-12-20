@@ -29,6 +29,7 @@
 		"dev:cli": "tsx --tsconfig tsconfig.lib.json ./src/cli/index.ts",
 		"cli": "node ./dist/cli/index.mjs",
 		"lint": "pnpm dev:cli lint",
+		"test": "node --test test/*.test.mjs",
 		"format": "pnpm dev:cli format",
 		"changeset": "changeset",
 		"changeset:version": "changeset version",

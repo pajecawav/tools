@@ -99,7 +99,9 @@ export const lint: CommandDef = defineCommand({
 				? undefined
 				: publintEnabled
 					? "publint is not installed"
-					: "disabled for private packages",
+					: config.lint.publint === false
+						? "disabled in tools.config.ts"
+						: "disabled for private packages",
 		});
 
 		const outcomes = await runSteps(steps);
@@ -118,6 +120,11 @@ export const lint: CommandDef = defineCommand({
 		}
 
 		const passed = outcomes.filter(outcome => outcome.status === "pass").length;
+		if (passed === 0) {
+			consola.error("No lint tasks ran. Check your dependencies and tools.config.ts.");
+			process.exit(1);
+		}
+
 		consola.success(`Lint passed (${passed} tasks)`);
 	},
 });
