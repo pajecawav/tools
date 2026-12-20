@@ -58,6 +58,40 @@ test("lint fails when every check is skipped", t => {
 	assert.match(result.stderr, /No lint tasks ran/);
 });
 
+test("lint --fix fixes and formats before typechecking, without swallowing failures", t => {
+	const { cwd, pt, env } = project(t, {
+		type: "module",
+		devDependencies: { oxfmt: "*", oxlint: "*" },
+	});
+	env.PATH =
+		fileURLToPath(new URL("../node_modules/.bin", import.meta.url)) + delimiter + env.PATH;
+	writeFileSync(join(cwd, ".oxlintrc.json"), '{"rules":{"curly":"error"}}');
+	const file = join(cwd, "source.js");
+	const original = "export function f(x){if(x)return 1;return 0}";
+	writeFileSync(file, original);
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: { typecheck: "node check.cjs" } };`,
+	);
+	writeFileSync(
+		join(cwd, "check.cjs"),
+		`
+		const code = require("node:fs").readFileSync("source.js", "utf8");
+		if (!code.includes("if (x) {") || !code.endsWith("\\n")) process.exit(1);
+	`,
+	);
+	assert.equal(pt("lint").status, 1);
+	assert.equal(readFileSync(file, "utf8"), original);
+	const fixed = pt("lint", "--fix");
+	assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+	assert.equal(pt("lint").status, 0);
+
+	writeFileSync(file, "const = ;");
+	const broken = pt("lint", "--fix");
+	assert.equal(broken.status, 1);
+	assert.match(broken.stderr, /Failed: oxlint, format, typecheck/);
+});
+
 test("both tools skip nested build and test output but still check sources", t => {
 	const { cwd, pt, env } = project(t, {
 		type: "module",

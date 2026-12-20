@@ -36,6 +36,9 @@ Husky dependency until they upgrade.
   reported; failed checks and runs with zero checks return a nonzero exit code.
   Install `publint` in publishable projects and build before linting so it checks
   the current distribution.
+- `pt lint --fix` applies safe Oxlint fixes first, then writes formatting changes
+  with Oxfmt or Prettier. Typechecking and publint run on the updated files.
+  Any failing step still fails the command.
 - `pt typecheck` runs only the typecheck step from `pt lint`. It fails if the step
   is disabled or unavailable and forwards the command's exit code.
 - `pt format [paths...]` writes changes. Use `pt format --check` for a read-only check.

@@ -1,4 +1,4 @@
-import type { CommandDef } from "citty";
+import type { ArgsDef, CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import type { TaskResult } from "#/src/cli/run.js";
@@ -6,6 +6,10 @@ import { resolvePackageBin, runTask } from "#/src/cli/run.js";
 import { loadConfig } from "#/src/config.js";
 import { getProject } from "#/src/utils.js";
 import { runTypecheck } from "./typecheck.js";
+
+interface LintArgs extends ArgsDef {
+	fix: { type: "boolean"; description: string };
+}
 
 interface Step {
 	label: string;
@@ -34,12 +38,19 @@ const runSteps = async (steps: Step[]): Promise<Outcome[]> => {
 	);
 };
 
-export const lint: CommandDef = defineCommand({
+export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 	meta: {
 		name: "lint",
-		description: "Run all linters in parallel",
+		description: "Run project checks",
 	},
-	async run() {
+	args: {
+		fix: {
+			type: "boolean",
+			description:
+				"Apply safe Oxlint fixes and format files before checking types and packages",
+		},
+	},
+	async run({ args }) {
 		const { config } = await loadConfig();
 		const project = getProject();
 
@@ -47,6 +58,7 @@ export const lint: CommandDef = defineCommand({
 
 		const oxlint = project.has("oxlint")
 			? runTask("oxlint", resolvePackageBin("oxlint"), [
+					...(args.fix ? ["--fix"] : []),
 					"--no-error-on-unmatched-pattern",
 					".",
 				])
@@ -57,15 +69,29 @@ export const lint: CommandDef = defineCommand({
 			skipReason: oxlint ? undefined : "oxlint is not installed",
 		});
 
+		// In fix mode both tools write the same files. Finish each writer before
+		// starting the next step, retaining failures for the final summary.
+		if (args.fix && oxlint) {
+			await oxlint;
+		}
+
 		const formatterBin = project.formatter && resolvePackageBin(project.formatter);
 		const format = formatterBin
-			? runTask("format", formatterBin, ["--check", "--no-error-on-unmatched-pattern", "."])
+			? runTask("format", formatterBin, [
+					args.fix ? "--write" : "--check",
+					"--no-error-on-unmatched-pattern",
+					".",
+				])
 			: null;
 		steps.push({
 			label: "format",
 			task: format,
 			skipReason: formatterBin ? undefined : "neither oxfmt nor prettier is installed",
 		});
+
+		if (args.fix && format) {
+			await format;
+		}
 
 		steps.push({ label: "typecheck", ...runTypecheck(project, config.lint) });
 
