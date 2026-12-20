@@ -3,7 +3,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import defu from "defu";
 import { type OxlintConfig } from "oxlint";
-import { detectIgnorePatterns } from "../../utils.ts";
+import { projectIgnorePatterns } from "../../utils.ts";
 
 const CONFIG_FILE_NAME = "oxlint.config.ts";
 const CONFIG_TEMPLATE = `
@@ -40,7 +40,7 @@ export const defineOxlintConfig = (config?: OxlintConfig): OxlintConfig => {
 
 	return {
 		...merged,
-		ignorePatterns: [...detectIgnorePatterns(), ...(merged.ignorePatterns ?? [])],
+		ignorePatterns: projectIgnorePatterns(merged.ignorePatterns),
 	};
 };
 

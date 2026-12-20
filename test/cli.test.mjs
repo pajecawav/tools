@@ -58,6 +58,44 @@ test("lint fails when every check is skipped", t => {
 	assert.match(result.stderr, /No lint tasks ran/);
 });
 
+test("both tools skip nested build and test output but still check sources", t => {
+	const { cwd, pt, env } = project(t, {
+		type: "module",
+		devDependencies: { oxfmt: "*", oxlint: "*", "@playwright/test": "*" },
+	});
+	env.PATH =
+		fileURLToPath(new URL("../node_modules/.bin", import.meta.url)) + delimiter + env.PATH;
+	const entry = new URL("../dist/index.mjs", import.meta.url).href;
+	for (const name of ["oxfmt", "oxlint"]) {
+		const factory = name === "oxfmt" ? "defineOxfmtConfig" : "defineOxlintConfig";
+		writeFileSync(
+			join(cwd, `${name}.config.ts`),
+			`import { ${factory} } from "${entry}";\n\nexport default ${factory}({ ignorePatterns: ["custom"] });\n`,
+		);
+	}
+	const formatted = pt("format");
+	assert.equal(formatted.status, 0, formatted.stderr);
+	for (const dir of [
+		"dist",
+		"pkg/dist",
+		"pkg/coverage",
+		".vercel",
+		"pkg/playwright-report",
+		"test-results",
+		"custom",
+	]) {
+		mkdirSync(join(cwd, dir), { recursive: true });
+		writeFileSync(join(cwd, dir, "bad.js"), "const = ;");
+	}
+	writeFileSync(join(cwd, "source.js"), "export const x = 1;\n");
+	const clean = pt("lint");
+	assert.equal(clean.status, 0, clean.stdout.slice(0, 1000) + clean.stderr);
+	writeFileSync(join(cwd, "source.js"), "const = ;");
+	const broken = pt("lint");
+	assert.equal(broken.status, 1);
+	assert.match(broken.stderr, /Failed: oxlint, format/);
+});
+
 test("staged checks unchanged importers, even without a formatter", t => {
 	const { cwd, git, pt } = project(t, { devDependencies: { typescript: "*" } });
 	git("init", "-q");

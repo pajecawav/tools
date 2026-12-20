@@ -94,12 +94,12 @@ export const resolveTypecheck = (
 	return hasTsconfigReferences(project.root) ? ["-b", "--noEmit"] : ["--noEmit"];
 };
 
-export const detectIgnorePatterns = (): string[] => {
+export const projectIgnorePatterns = (custom: string[] = []): string[] => {
 	const { has } = getProject();
-	const patterns: string[] = [];
+	const patterns = ["**/dist", "**/coverage", "**/.vercel"];
 
 	if (has("nitro")) {
-		patterns.push(".output", ".nitro");
+		patterns.push("**/.output", "**/.nitro");
 	}
 
 	if (has("happy-css-modules")) {
@@ -110,9 +110,10 @@ export const detectIgnorePatterns = (): string[] => {
 		patterns.push("**/routeTree.gen.ts");
 	}
 
-	if (has("vitest")) {
-		patterns.push("coverage");
+	if (has("@playwright/test") || has("playwright")) {
+		patterns.push("**/test-results", "**/playwright-report", "**/blob-report");
 	}
 
-	return patterns;
+	// Keep the order of caller patterns, including negations.
+	return [...patterns.filter(pattern => !custom.includes(pattern)), ...custom];
 };
