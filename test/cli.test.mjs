@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runCommand } from "citty";
@@ -15,9 +15,33 @@ function project(t, manifest = {}) {
 	const cwd = mkdtempSync(join(tmpdir(), "pt-"));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	writeFileSync(join(cwd, "package.json"), JSON.stringify(manifest));
-	const pt = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: "utf8" });
-	return { cwd, pt };
+	const env = Object.fromEntries(
+		Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+	);
+	env.HUSKY = "1";
+	env.PATH = [
+		join(cwd, "node_modules/.bin"),
+		...env.PATH.split(delimiter).filter(dir => !dir.includes("node_modules")),
+	].join(delimiter);
+	const pt = (...args) =>
+		spawnSync(process.execPath, [cli, ...args], { cwd, env, encoding: "utf8" });
+	const git = (...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+	return { cwd, pt, git, env };
 }
+
+test("prepare installs bundled Husky without a project binary and respects HUSKY=0", t => {
+	const { cwd, pt, git, env } = project(t);
+	assert.equal(pt("prepare").status, 0);
+	git("init", "-q");
+	env.HUSKY = "0";
+	assert.equal(pt("prepare").status, 0);
+	assert.equal(existsSync(join(cwd, ".husky")), false);
+	env.HUSKY = "1";
+	const result = pt("prepare");
+	assert.equal(result.status, 0, result.stderr);
+	assert.equal(git("config", "--local", "core.hooksPath"), ".husky/_");
+	assert.ok(existsSync(join(cwd, ".husky/_/pre-commit")));
+});
 
 test("lint fails when every check is skipped", t => {
 	const { pt } = project(t);

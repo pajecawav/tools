@@ -1,16 +1,11 @@
 import type { CommandDef } from "citty";
 import { defineCommand } from "citty";
-import { execa } from "execa";
+import { prepareHooks } from "#/src/tools/hooks/index.js";
 
 export const prepare: CommandDef = defineCommand({
 	meta: {
 		name: "prepare",
+		description: "Install Git hooks with Husky",
 	},
-	async run() {
-		const result = await execa("husky", { stdout: "inherit", stderr: "inherit" });
-
-		if (result.exitCode !== 0) {
-			process.exit(result.exitCode);
-		}
-	},
+	run: prepareHooks,
 });

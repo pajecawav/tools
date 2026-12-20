@@ -16,7 +16,12 @@ interface StagedArgs extends ArgsDef {
 
 const checkChangeset = async (): Promise<boolean> => {
 	// Repos without changesets and merge commits don't need one
-	if (!fs.existsSync(".changeset") || fs.existsSync(".git/MERGE_HEAD")) {
+	if (!fs.existsSync(".changeset")) {
+		return true;
+	}
+
+	const { stdout: mergeHead } = await execa("git", ["rev-parse", "--git-path", "MERGE_HEAD"]);
+	if (fs.existsSync(mergeHead)) {
 		return true;
 	}
 
