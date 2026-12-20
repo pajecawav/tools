@@ -1,0 +1,92 @@
+# @pajecawav/tools
+
+Shared TypeScript tooling and the `pt` CLI. Run commands from the project root.
+
+## Setup
+
+```sh
+pnpm add -D @pajecawav/tools oxfmt oxlint oxlint-tsgolint typescript
+pnpm exec pt init
+```
+
+`pt init` asks for a formatter, installs Git hooks and creates missing configs and
+`.husky/pre-commit`. Choose Prettier if the project uses `prettier` instead of `oxfmt`.
+Keep just one formatter in the manifest: `oxfmt` takes precedence when both are present.
+
+Add these scripts to `package.json`:
+
+```json
+{
+    "scripts": {
+        "lint": "pt lint",
+        "format": "pt format",
+        "prepare": "pt prepare"
+    }
+}
+```
+
+`pt prepare` uses the Husky dependency shipped with tools. It skips installation
+when `.git` is absent or `HUSKY=0`. Projects still using tools 0.1.1 need their own
+Husky dependency until they upgrade.
+
+## Commands
+
+- `pt lint` runs Oxlint, a formatting check, TypeScript and publint in parallel.
+  Tools are detected from `dependencies` and `devDependencies`. Missing steps are
+  reported; failed checks and runs with zero checks return a nonzero exit code.
+  Install `publint` in publishable projects and build before linting so it checks
+  the current distribution.
+- `pt format [paths...]` writes changes. Use `pt format --check` for a read-only check.
+- `pt staged` formats staged files. For staged JS/TS it runs Oxlint and typechecking
+  across the **whole project**, including unchanged importers. `pt staged --changeset`
+  also runs `changeset status` in projects with `.changeset`, except during merges.
+- `pt init ci` generates `.github/workflows/ci.yml` for pnpm or Bun. It expects
+  `build` and `lint` scripts and can include `test` and Playwright (`e2e`, `test:e2e`,
+  or `test` running `playwright test`). It prompts before overwriting an existing workflow.
+
+## Configuration
+
+`tools.config.ts` is optional. For example, to generate types before checking them:
+
+```ts
+import { defineConfig } from "@pajecawav/tools";
+
+export default defineConfig({
+    lint: {
+        typecheck: "pnpm generate && tsc --noEmit",
+    },
+    changesets: true,
+});
+```
+
+- `lint.typecheck` overrides the shell command for both `lint` and `staged`. Set it
+  to `false` to disable the step. By default, projects with TypeScript run `tsc --noEmit`
+  or `tsc -b --noEmit` when the root tsconfig has project references.
+- `lint.publint` defaults to `true` for non-private packages.
+- `staged` accepts a lint-staged configuration. Extra globs extend the defaults;
+  a function replaces them.
+- `changesets` enables the changeset check by default.
+
+Each tool also has a standalone factory: `defineOxfmtConfig`, `defineOxlintConfig`,
+`definePrettierConfig`, `defineLintStagedConfig` and `defineCommitlintConfig`.
+Use the last one in the project's Commitlint config.
+
+```ts
+// oxlint.config.ts
+import { defineOxlintConfig } from "@pajecawav/tools";
+
+export default defineOxlintConfig({
+    ignorePatterns: ["src/generated"],
+    rules: { "no-console": "warn" },
+});
+```
+
+Oxlint and Oxfmt skip `dist`, `coverage` and `.vercel` at any depth. They also
+detect Nitro output, generated CSS module declarations, TanStack route trees
+and Playwright reports from the project's dependencies. Local patterns go last.
+
+## Development
+
+Run `pnpm install`, `pnpm build`, `pnpm lint` and `pnpm test`. The tests use the
+built CLI in temporary projects. For source changes, add a changeset with
+`pnpm changeset`.
