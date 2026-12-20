@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
@@ -48,6 +56,51 @@ test("lint fails when every check is skipped", t => {
 	const result = pt("lint");
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /No lint tasks ran/);
+});
+
+test("staged checks unchanged importers, even without a formatter", t => {
+	const { cwd, git, pt } = project(t, { devDependencies: { typescript: "*" } });
+	git("init", "-q");
+	const bin = join(cwd, "node_modules/.bin");
+	mkdirSync(bin, { recursive: true });
+	symlinkSync(new URL("../node_modules/.bin/tsc", import.meta.url), join(bin, "tsc"));
+	writeFileSync(join(cwd, "tsconfig.json"), "{}");
+	writeFileSync(join(cwd, "value.ts"), "export const value = 42;");
+	writeFileSync(
+		join(cwd, "consumer.ts"),
+		'import { value } from "./value"; const s: string = value;',
+	);
+	git("add", "value.ts", "package.json");
+	const result = pt("staged");
+	assert.equal(result.status, 1);
+	assert.match(result.stdout + result.stderr, /consumer\.ts.*TS2322/);
+
+	writeFileSync(join(cwd, "tools.config.ts"), "export default { lint: { typecheck: false } };");
+	assert.equal(pt("staged").status, 0);
+});
+
+test("lint and staged both run a custom shell typecheck without staged filenames", t => {
+	const { cwd, git, pt } = project(t);
+	git("init", "-q");
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default {
+		lint: { typecheck: "node check.cjs && node check.cjs" },
+	};`,
+	);
+	writeFileSync(
+		join(cwd, "check.cjs"),
+		`
+		if (process.argv.length !== 2) process.exit(1);
+		require("node:fs").appendFileSync("checks", "x");
+	`,
+	);
+	git("add", "tools.config.ts", "package.json");
+	for (const command of ["lint", "staged"]) {
+		const result = pt(command);
+		assert.equal(result.status, 0, result.stdout + result.stderr);
+	}
+	assert.equal(readFileSync(join(cwd, "checks"), "utf8"), "xxxx");
 });
 
 test("format --check fails if the project's formatter cannot start", t => {

@@ -5,7 +5,8 @@ import { consola } from "consola";
 import { execa } from "execa";
 import lintStaged from "lint-staged";
 import { loadConfig } from "#/src/config.js";
-import { getPackageManager } from "#/src/utils.js";
+import { createStagedConfig } from "#/src/tools/lint-staged/index.js";
+import { getProject, type PackageManager } from "#/src/utils.js";
 
 interface StagedArgs extends ArgsDef {
 	changeset: {
@@ -14,7 +15,7 @@ interface StagedArgs extends ArgsDef {
 	};
 }
 
-const checkChangeset = async (): Promise<boolean> => {
+const checkChangeset = async (packageManager: PackageManager): Promise<boolean> => {
 	// Repos without changesets and merge commits don't need one
 	if (!fs.existsSync(".changeset")) {
 		return true;
@@ -24,8 +25,6 @@ const checkChangeset = async (): Promise<boolean> => {
 	if (fs.existsSync(mergeHead)) {
 		return true;
 	}
-
-	const packageManager = getPackageManager();
 
 	const changesetCommand =
 		packageManager === "bun"
@@ -62,12 +61,22 @@ export const staged: CommandDef<StagedArgs> = defineCommand<StagedArgs>({
 	},
 	async run({ args }) {
 		const { config } = await loadConfig();
+		const project = getProject();
 
-		if ((args.changeset ?? config.changesets) && !(await checkChangeset())) {
+		if (
+			(args.changeset ?? config.changesets) &&
+			!(await checkChangeset(project.packageManager))
+		) {
 			process.exit(1);
 		}
 
-		const success = await lintStaged({ config: config.staged });
+		const tasks = createStagedConfig(project, config.staged, config.lint.typecheck);
+		if (typeof tasks !== "function" && Object.keys(tasks).length === 0) {
+			consola.warn("No staged tasks configured");
+			return;
+		}
+
+		const success = await lintStaged({ config: tasks });
 
 		if (!success) {
 			process.exit(1);

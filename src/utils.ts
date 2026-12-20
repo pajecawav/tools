@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export const findProjectRoot = (): string | null => {
+const findProjectRoot = (): string | null => {
 	let dir = process.cwd();
 	const root = path.parse(dir).root;
 
@@ -16,64 +16,45 @@ export const findProjectRoot = (): string | null => {
 	return null;
 };
 
-export const getPackageJson = (): Record<string, unknown> | null => {
-	const root = findProjectRoot();
-
-	if (!root) {
-		return null;
-	}
-
-	const raw = fs.readFileSync(path.join(root, "package.json"), "utf8");
-
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion
-	return JSON.parse(raw) as Record<string, unknown>;
-};
-
-export const packageIsInstalled = (packageName: string): boolean => {
-	const pkg = getPackageJson();
-
-	if (!pkg) {
-		return false;
-	}
-
-	const dependencies = pkg["dependencies"];
-	const devDependencies = pkg["devDependencies"];
-
-	return (
-		(typeof dependencies === "object" &&
-			dependencies !== null &&
-			packageName in dependencies) ||
-		(typeof devDependencies === "object" &&
-			devDependencies !== null &&
-			packageName in devDependencies)
-	);
-};
-
 export type PackageManager = "pnpm" | "bun" | "yarn" | "npm";
 
-export const getPackageManager = (): PackageManager => {
-	const packageManager = getPackageJson()?.["packageManager"];
+export interface Project {
+	root: string | null;
+	isPrivate: boolean;
+	packageManager: PackageManager;
+	formatter: "oxfmt" | "prettier" | null;
+	scripts: Record<string, string>;
+	has: (name: string) => boolean;
+}
 
-	if (typeof packageManager === "string") {
-		if (packageManager.startsWith("pnpm@")) {
-			return "pnpm";
-		}
-
-		if (packageManager.startsWith("bun@")) {
-			return "bun";
-		}
-
-		if (packageManager.startsWith("yarn@")) {
-			return "yarn";
-		}
-	}
-
-	return "npm";
+// Read once per command or config factory, without caching across projects.
+export const getProject = (): Project => {
+	const root = findProjectRoot();
+	const pkg: Record<string, unknown> = root
+		? JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
+		: {};
+	const has = (name: string) =>
+		[pkg["dependencies"], pkg["devDependencies"]].some(
+			deps => typeof deps === "object" && deps !== null && Object.hasOwn(deps, name),
+		);
+	const pm = pkg["packageManager"];
+	const manager = typeof pm === "string" ? pm.split("@")[0] : undefined;
+	const scripts = pkg["scripts"];
+	return {
+		root,
+		isPrivate: pkg["private"] === true,
+		packageManager:
+			manager === "pnpm" || manager === "bun" || manager === "yarn" ? manager : "npm",
+		formatter: has("oxfmt") ? "oxfmt" : has("prettier") ? "prettier" : null,
+		scripts:
+			typeof scripts === "object" && scripts !== null
+				? (scripts as Record<string, string>)
+				: {},
+		has,
+	};
 };
 
-export const hasTsconfigReferences = (): boolean => {
-	const root = findProjectRoot();
-
+const hasTsconfigReferences = (root: string | null): boolean => {
 	if (!root) {
 		return false;
 	}
@@ -100,25 +81,36 @@ export const hasTsconfigReferences = (): boolean => {
 	}
 };
 
+export const resolveTypecheck = (
+	project: Project,
+	override?: string | false,
+): string | string[] | null => {
+	if (typeof override === "string") {
+		return override;
+	}
+	if (override === false || !project.has("typescript")) {
+		return null;
+	}
+	return hasTsconfigReferences(project.root) ? ["-b", "--noEmit"] : ["--noEmit"];
+};
+
 export const detectIgnorePatterns = (): string[] => {
+	const { has } = getProject();
 	const patterns: string[] = [];
 
-	if (packageIsInstalled("nitro")) {
+	if (has("nitro")) {
 		patterns.push(".output", ".nitro");
 	}
 
-	if (packageIsInstalled("happy-css-modules")) {
+	if (has("happy-css-modules")) {
 		patterns.push("**/*.module.css.d.ts");
 	}
 
-	if (
-		packageIsInstalled("@tanstack/react-router") ||
-		packageIsInstalled("@tanstack/router-plugin")
-	) {
+	if (has("@tanstack/react-router") || has("@tanstack/router-plugin")) {
 		patterns.push("**/routeTree.gen.ts");
 	}
 
-	if (packageIsInstalled("vitest")) {
+	if (has("vitest")) {
 		patterns.push("coverage");
 	}
 

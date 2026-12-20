@@ -1,9 +1,6 @@
 import type { ResolvedConfig } from "c12";
 import { loadConfig as c12LoadConfig } from "c12";
-import type { CommitlintConfig } from "./tools/commitlint/index.js";
-import { defineCommitlintConfig } from "./tools/commitlint/index.js";
 import type { StagedConfig } from "./tools/lint-staged/index.js";
-import { defineLintStagedConfig } from "./tools/lint-staged/index.js";
 
 export interface LintConfig {
 	/**
@@ -17,8 +14,7 @@ export interface LintConfig {
 }
 
 export interface ToolsConfig {
-	staged: StagedConfig;
-	commitlint: CommitlintConfig;
+	staged?: StagedConfig;
 	lint: LintConfig;
 	/** Require a changeset on every commit (see `pt staged`). */
 	changesets: boolean;
@@ -28,8 +24,6 @@ export const loadConfig = async (): Promise<ResolvedConfig<ToolsConfig>> => {
 	return c12LoadConfig<ToolsConfig>({
 		name: "tools",
 		defaultConfig: {
-			staged: defineLintStagedConfig(),
-			commitlint: defineCommitlintConfig(),
 			lint: {},
 			changesets: false,
 		},

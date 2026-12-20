@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { consola } from "consola";
 import { execa } from "execa";
-import { packageIsInstalled } from "#/src/utils.js";
 
 /**
  * Resolve a bin script of an installed package.
@@ -35,18 +34,6 @@ export const resolvePackageBin = (packageName: string, binName: string = package
 	}
 
 	return binName;
-};
-
-export const resolveFormatterBin = (): string | null => {
-	if (packageIsInstalled("oxfmt")) {
-		return resolvePackageBin("oxfmt");
-	}
-
-	if (packageIsInstalled("prettier")) {
-		return resolvePackageBin("prettier");
-	}
-
-	return null;
 };
 
 export interface TaskResult {

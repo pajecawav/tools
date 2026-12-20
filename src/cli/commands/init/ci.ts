@@ -3,7 +3,7 @@ import type { CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import { ciWorkflowExists, writeCiWorkflow, type CiWorkflowOptions } from "#/src/tools/ci/index.js";
-import { getPackageJson, getPackageManager, packageIsInstalled } from "#/src/utils.js";
+import { getProject } from "#/src/utils.js";
 
 export const initCi: CommandDef = defineCommand({
 	meta: {
@@ -16,28 +16,25 @@ export const initCi: CommandDef = defineCommand({
 			process.exit(1);
 		}
 
-		const detected = getPackageManager();
+		const { packageManager, scripts, has } = getProject();
 
 		const packageManagerAnswer = await consola
 			.prompt("Which package manager does CI use?", {
 				type: "select",
 				options: ["pnpm", "bun"],
-				initial: detected === "bun" ? "bun" : "pnpm",
+				initial: packageManager === "bun" ? "bun" : "pnpm",
 				cancel: "reject",
 			})
 			.catch(() => process.exit(1));
 
-		const scripts = getPackageJson()?.["scripts"];
-		const hasScripts = typeof scripts === "object" && scripts !== null;
-		const testCommand = hasScripts && "test" in scripts ? scripts.test : undefined;
-		const e2eScript =
-			hasScripts && "e2e" in scripts
-				? "e2e"
-				: hasScripts && "test:e2e" in scripts
-					? "test:e2e"
-					: typeof testCommand === "string" && /\bplaywright\s+test\b/.test(testCommand)
-						? "test"
-						: undefined;
+		const testCommand = scripts["test"];
+		const e2eScript = scripts["e2e"]
+			? "e2e"
+			: scripts["test:e2e"]
+				? "test:e2e"
+				: typeof testCommand === "string" && /\bplaywright\s+test\b/.test(testCommand)
+					? "test"
+					: undefined;
 
 		const test =
 			typeof testCommand === "string" &&
@@ -52,7 +49,7 @@ export const initCi: CommandDef = defineCommand({
 			e2eScript &&
 			(await consola.prompt(`Run Playwright via ${e2eScript}?`, {
 				type: "confirm",
-				initial: packageIsInstalled("@playwright/test"),
+				initial: has("@playwright/test"),
 				cancel: "reject",
 			}));
 

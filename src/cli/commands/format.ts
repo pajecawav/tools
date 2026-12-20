@@ -2,7 +2,8 @@ import type { ArgsDef, CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import { execa } from "execa";
-import { resolveFormatterBin } from "#/src/cli/run.js";
+import { resolvePackageBin } from "#/src/cli/run.js";
+import { getProject } from "#/src/utils.js";
 
 interface FormatArgs extends ArgsDef {
 	check: {
@@ -23,9 +24,9 @@ export const format: CommandDef<FormatArgs> = defineCommand<FormatArgs>({
 		},
 	},
 	async run({ args }) {
-		const bin = resolveFormatterBin();
+		const { formatter } = getProject();
 
-		if (!bin) {
+		if (!formatter) {
 			consola.error("Neither oxfmt nor prettier is installed");
 			process.exit(1);
 		}
@@ -33,7 +34,7 @@ export const format: CommandDef<FormatArgs> = defineCommand<FormatArgs>({
 		const files = args._.length ? args._ : ["."];
 
 		const result = await execa(
-			bin,
+			resolvePackageBin(formatter),
 			[args.check ? "--check" : "--write", "--no-error-on-unmatched-pattern", ...files],
 			{
 				reject: false,

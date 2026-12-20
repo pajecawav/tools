@@ -2,9 +2,9 @@ import type { CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 import type { TaskResult } from "#/src/cli/run.js";
-import { resolveFormatterBin, resolvePackageBin, runTask } from "#/src/cli/run.js";
+import { resolvePackageBin, runTask } from "#/src/cli/run.js";
 import { loadConfig } from "#/src/config.js";
-import { getPackageJson, hasTsconfigReferences, packageIsInstalled } from "#/src/utils.js";
+import { getProject, resolveTypecheck } from "#/src/utils.js";
 
 interface Step {
 	label: string;
@@ -40,10 +40,11 @@ export const lint: CommandDef = defineCommand({
 	},
 	async run() {
 		const { config } = await loadConfig();
+		const project = getProject();
 
 		const steps: Step[] = [];
 
-		const oxlint = packageIsInstalled("oxlint")
+		const oxlint = project.has("oxlint")
 			? runTask("oxlint", resolvePackageBin("oxlint"), [
 					"--no-error-on-unmatched-pattern",
 					".",
@@ -55,7 +56,7 @@ export const lint: CommandDef = defineCommand({
 			skipReason: oxlint ? undefined : "oxlint is not installed",
 		});
 
-		const formatterBin = resolveFormatterBin();
+		const formatterBin = project.formatter && resolvePackageBin(project.formatter);
 		const format = formatterBin
 			? runTask("format", formatterBin, ["--check", "--no-error-on-unmatched-pattern", "."])
 			: null;
@@ -65,19 +66,19 @@ export const lint: CommandDef = defineCommand({
 			skipReason: formatterBin ? undefined : "neither oxfmt nor prettier is installed",
 		});
 
-		const typecheck = config.lint.typecheck;
+		const typecheck = resolveTypecheck(project, config.lint.typecheck);
 		let typecheckTask: Promise<TaskResult> | null = null;
 		let typecheckSkipReason: string | undefined;
 
-		if (typecheck === false) {
-			typecheckSkipReason = "disabled in tools.config.ts";
-		} else if (typeof typecheck === "string") {
+		if (typeof typecheck === "string") {
 			typecheckTask = runTask("typecheck", typecheck, [], { shell: true });
-		} else if (packageIsInstalled("typescript")) {
-			const args = hasTsconfigReferences() ? ["-b", "--noEmit"] : ["--noEmit"];
-			typecheckTask = runTask("typecheck", resolvePackageBin("typescript", "tsc"), args);
+		} else if (typecheck) {
+			typecheckTask = runTask("typecheck", resolvePackageBin("typescript", "tsc"), typecheck);
 		} else {
-			typecheckSkipReason = "typescript is not installed";
+			typecheckSkipReason =
+				config.lint.typecheck === false
+					? "disabled in tools.config.ts"
+					: "typescript is not installed";
 		}
 
 		steps.push({
@@ -86,10 +87,9 @@ export const lint: CommandDef = defineCommand({
 			skipReason: typecheckSkipReason,
 		});
 
-		const isPrivate = getPackageJson()?.["private"] === true;
-		const publintEnabled = config.lint.publint ?? !isPrivate;
+		const publintEnabled = config.lint.publint ?? !project.isPrivate;
 		const publint =
-			publintEnabled && packageIsInstalled("publint")
+			publintEnabled && project.has("publint")
 				? runTask("publint", resolvePackageBin("publint"))
 				: null;
 		steps.push({
