@@ -4,6 +4,7 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 import { execa } from "execa";
 import lintStaged from "lint-staged";
+import { extraChecks, runExtra } from "#/src/cli/extra.js";
 import { loadConfig } from "#/src/config.js";
 import { createStagedConfig } from "#/src/tools/lint-staged/index.js";
 import { getProject, type PackageManager } from "#/src/utils.js";
@@ -70,16 +71,22 @@ export const staged: CommandDef<StagedArgs> = defineCommand<StagedArgs>({
 			process.exit(1);
 		}
 
+		const extra = extraChecks(config.lint).filter(check => check.staged);
 		const tasks = createStagedConfig(project, config.staged, config.lint.typecheck);
-		if (typeof tasks !== "function" && Object.keys(tasks).length === 0) {
+		if (typeof tasks === "function" || Object.keys(tasks).length > 0) {
+			if (!(await lintStaged({ config: tasks }))) {
+				process.exit(1);
+			}
+		} else if (!extra.length) {
 			consola.warn("No staged tasks configured");
-			return;
 		}
 
-		const success = await lintStaged({ config: tasks });
-
-		if (!success) {
-			process.exit(1);
+		// Project checks don't depend on staged extensions or lint-staged's file chunks.
+		const results = await Promise.all(extra.map(runExtra));
+		const failed = results.filter(result => result.exitCode !== 0);
+		if (failed.length) {
+			consola.error(`Failed: ${failed.map(result => result.label).join(", ")}`);
+			process.exitCode = 1;
 		}
 	},
 });

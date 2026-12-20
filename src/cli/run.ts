@@ -59,7 +59,13 @@ export const runTask = (
 ): Promise<TaskResult> => {
 	const tagged = consola.withTag(label);
 	const child = options.shell
-		? execa(command, { reject: false, all: true, shell: true, env: taskEnv() })
+		? execa(command, {
+				reject: false,
+				all: true,
+				shell: true,
+				preferLocal: true,
+				env: taskEnv(),
+			})
 		: execa(command, args, { reject: false, all: true, env: taskEnv() });
 
 	const stream = child.all;

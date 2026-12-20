@@ -92,6 +92,55 @@ test("lint --fix fixes and formats before typechecking, without swallowing failu
 	assert.match(broken.stderr, /Failed: oxlint, format, typecheck/);
 });
 
+test("extra fixes run in order before checks, with named failures even if checks pass", t => {
+	const { cwd, pt } = project(t);
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: { extra: {
+		short: 'test -f second',
+		first: { check: 'test -f first', fix: 'touch first' },
+		second: { check: 'test -f second', fix: 'test -f first && touch second' },
+	} } };`,
+	);
+	const before = pt("lint");
+	assert.equal(before.status, 1);
+	assert.match(before.stderr, /Failed: short, first, second/);
+	const fixed = pt("lint", "--fix");
+	assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr);
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: { extra: {
+		broken: { check: 'echo checked', fix: 'exit 9' },
+	} } };`,
+	);
+	const failed = pt("lint", "--fix");
+	assert.equal(failed.status, 1);
+	assert.match(failed.stderr, /Failed: broken:fix/);
+	assert.match(failed.stdout, /checked/);
+});
+
+test("staged runs opted-in project checks once without fixing or passing paths", t => {
+	const { cwd, git, pt } = project(t);
+	git("init", "-q");
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: { extra: {
+		other: 'exit 2',
+		go: { check: 'test "$#" = 0 && echo run >> log && test -f ok', fix: 'touch ok', staged: true },
+	} } };`,
+	);
+	for (const name of ["one.go", "two.go"]) {
+		writeFileSync(join(cwd, name), "package main");
+		git("add", name);
+	}
+	const result = pt("staged");
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /Failed: go/);
+	writeFileSync(join(cwd, "ok"), "");
+	assert.equal(pt("staged").status, 0);
+	assert.equal(readFileSync(join(cwd, "log"), "utf8"), "run\nrun\n");
+});
+
 test("both tools skip nested build and test output but still check sources", t => {
 	const { cwd, pt, env } = project(t, {
 		type: "module",

@@ -2,7 +2,16 @@ import type { ResolvedConfig } from "c12";
 import { loadConfig as c12LoadConfig } from "c12";
 import type { StagedConfig } from "./tools/lint-staged/index.js";
 
+export interface ExtraCheck {
+	check: string;
+	/** Run before checking in `pt lint --fix` only. */
+	fix?: string;
+	/** Also check the project once per `pt staged` invocation. */
+	staged?: boolean;
+}
+
 export interface LintConfig {
+	extra?: Record<string, string | ExtraCheck>;
 	/**
 	 * Typecheck command. `false` disables the step.
 	 * Defaults to `tsc -b --noEmit` when tsconfig.json has references,

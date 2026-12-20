@@ -1,6 +1,7 @@
 import type { ArgsDef, CommandDef } from "citty";
 import { defineCommand } from "citty";
 import { consola } from "consola";
+import { extraChecks, runExtra } from "#/src/cli/extra.js";
 import type { TaskResult } from "#/src/cli/run.js";
 import { resolvePackageBin, runTask } from "#/src/cli/run.js";
 import { loadConfig } from "#/src/config.js";
@@ -46,8 +47,7 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 	args: {
 		fix: {
 			type: "boolean",
-			description:
-				"Apply safe Oxlint fixes and format files before checking types and packages",
+			description: "Run configured fixes, apply safe Oxlint fixes and format before checking",
 		},
 	},
 	async run({ args }) {
@@ -55,6 +55,17 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 		const project = getProject();
 
 		const steps: Step[] = [];
+		const extra = extraChecks(config.lint);
+		if (args.fix) {
+			for (const { label, fix } of extra) {
+				if (fix) {
+					const name = `${label}:fix`;
+					const task = runTask(name, fix, [], { shell: true });
+					steps.push({ label: name, task });
+					await task;
+				}
+			}
+		}
 
 		const oxlint = project.has("oxlint")
 			? runTask("oxlint", resolvePackageBin("oxlint"), [
@@ -112,6 +123,9 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 						: "disabled for private packages",
 		});
 
+		for (const check of extra) {
+			steps.push({ label: check.label, task: runExtra(check) });
+		}
 		const outcomes = await runSteps(steps);
 
 		for (const outcome of outcomes) {

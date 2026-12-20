@@ -36,7 +36,7 @@ Husky dependency until they upgrade.
   reported; failed checks and runs with zero checks return a nonzero exit code.
   Install `publint` in publishable projects and build before linting so it checks
   the current distribution.
-- `pt lint --fix` applies safe Oxlint fixes first, then writes formatting changes
+- `pt lint --fix` runs configured extra fixes, applies safe Oxlint fixes, then writes formatting changes
   with Oxfmt or Prettier. Typechecking and publint run on the updated files.
   Any failing step still fails the command.
 - `pt typecheck` runs only the typecheck step from `pt lint`. It fails if the step
@@ -79,6 +79,29 @@ export default defineConfig({
 - `staged` accepts a lint-staged configuration. Extra globs extend the defaults;
   a function replaces them.
 - `changesets` enables the changeset check by default.
+
+### Named checks
+
+```ts
+export default defineConfig({
+    lint: {
+        extra: {
+            "go-vet": "go vet ./...",
+            "go-format": {
+                check: 'test -z "$(gofmt -l cmd internal)"',
+                fix: "gofmt -w cmd internal",
+                staged: true,
+            },
+        },
+    },
+});
+```
+
+Strings are shorthand for `{ check }`. Checks run in parallel with named output.
+`--fix` runs fixes sequentially in definition order before checking; either step
+can fail the run. `staged: true` runs just the check once after staged tasks,
+regardless of file extensions, without appending paths. Built-in task names
+(`oxlint`, `format`, `typecheck`, `publint`) are reserved.
 
 Each tool also has a standalone factory: `defineOxfmtConfig`, `defineOxlintConfig`,
 `definePrettierConfig`, `defineLintStagedConfig` and `defineCommitlintConfig`.

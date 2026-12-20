@@ -18,5 +18,6 @@
 - [x] `pt lint --fix`: apply safe fixes and format the project.
 - [x] `pt init changesets`: bootstrap the release workflow.
 - [ ] `pt init tsconfig`: bootstrap the shared presets.
-- [ ] Explore `lint.extra` for named project checks (e.g. Go) and hook configuration. Keep full-project lint and typechecking as the default.
+- [x] Add `lint.extra` for named project checks with optional fixes and pre-commit checks.
+- [ ] Configure Git hooks. Keep full-project lint and typechecking as the default.
 - [ ] Consider an explicit way to opt out of individual automatic ignore patterns.
