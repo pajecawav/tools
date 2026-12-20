@@ -14,6 +14,7 @@ const main = defineCommand({
 		lint: () => import("./commands/lint.js").then(mod => mod.lint),
 		typecheck: () => import("./commands/typecheck.js").then(mod => mod.typecheck),
 		prepare: () => import("./commands/prepare.js").then(mod => mod.prepare),
+		hook: () => import("./commands/hook.js").then(mod => mod.hook),
 		init: () => import("./commands/init.js").then(mod => mod.init),
 	},
 });

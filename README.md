@@ -103,6 +103,26 @@ can fail the run. `staged: true` runs just the check once after staged tasks,
 regardless of file extensions, without appending paths. Built-in task names
 (`oxlint`, `format`, `typecheck`, `publint`) are reserved.
 
+### Git hooks
+
+```ts
+export default defineConfig({
+    hooks: {
+        "pre-commit": ["pt staged", "pnpm schemas:check"],
+        "commit-msg": 'commitlint --edit "$1"',
+        "pre-push": "pnpm test",
+    },
+});
+```
+
+`pt prepare` syncs managed Husky scripts. Run it after adding or removing a hook.
+The default `pre-commit` is `pt staged`; specifying a command replaces the default.
+Set a hook or the entire `hooks` option to `false` to disable it. Custom files
+are preserved; the original single-line `pt staged` is recognized as a default.
+Managed scripts call `pt hook <name> -- "$@"`, so edits to commands take effect
+immediately. Each command runs in its own `sh` with Git arguments available as
+`"$1"`, `"$2"`, etc. A nonzero exit stops the sequence.
+
 Each tool also has a standalone factory: `defineOxfmtConfig`, `defineOxlintConfig`,
 `definePrettierConfig`, `defineLintStagedConfig` and `defineCommitlintConfig`.
 Use the last one in the project's Commitlint config.

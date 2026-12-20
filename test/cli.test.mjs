@@ -51,6 +51,67 @@ test("prepare installs bundled Husky without a project binary and respects HUSKY
 	assert.ok(existsSync(join(cwd, ".husky/_/pre-commit")));
 });
 
+test("Husky dispatches live commands in order with literal Git arguments and stops on failure", t => {
+	const { cwd, env, pt, git } = project(t);
+	git("init", "-q");
+	const bin = join(cwd, "node_modules/.bin");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(join(bin, "pt"), `#!/bin/sh\nexec node "${cli}" "$@"\n`, { mode: 0o755 });
+	const config = join(cwd, "tools.config.ts");
+	writeFileSync(config, `export default { hooks: { "commit-msg": "exit 1" } };`);
+	assert.equal(pt("prepare").status, 0);
+	const file = join(cwd, ".husky", "commit-msg");
+	const wrapper = readFileSync(file, "utf8");
+	writeFileSync(
+		config,
+		`export default { hooks: { "commit-msg": [
+		'echo "$1" > log', 'echo "$2" >> log', 'exit 7', 'echo wrong >> log'
+	] } };`,
+	);
+	const result = spawnSync(".husky/_/commit-msg", ["a $(touch unsafe)", "--flag"], {
+		cwd,
+		env,
+		encoding: "utf8",
+	});
+	assert.equal(result.status, 7, result.stdout + result.stderr);
+	assert.equal(readFileSync(join(cwd, "log"), "utf8"), "a $(touch unsafe)\n--flag\n");
+	assert.equal(existsSync(join(cwd, "unsafe")), false);
+	assert.equal(readFileSync(file, "utf8"), wrapper);
+	assert.equal(pt("hook", "not-a-hook").status, 1);
+});
+
+test("prepare syncs only managed hooks, including opt-outs and the legacy default", t => {
+	const { cwd, git, pt } = project(t);
+	git("init", "-q");
+	const hooks = join(cwd, ".husky");
+	mkdirSync(hooks);
+	const pre = join(hooks, "pre-commit");
+	const push = join(hooks, "pre-push");
+	const custom = join(hooks, "post-commit");
+	writeFileSync(pre, "pt staged\n");
+	writeFileSync(custom, "echo custom\n");
+	const config = join(cwd, "tools.config.ts");
+	writeFileSync(
+		config,
+		`export default { hooks: { "pre-commit": "exit 3", "pre-push": "exit 5", "post-commit": false } };`,
+	);
+	assert.equal(pt("prepare").status, 0);
+	assert.match(readFileSync(pre, "utf8"), /pt hook pre-commit/);
+	assert.equal(pt("hook", "pre-push").status, 5);
+	writeFileSync(
+		config,
+		`export default { hooks: { "pre-commit": false, "pre-push": "exit 5" } };`,
+	);
+	assert.equal(pt("prepare").status, 0);
+	assert.equal(existsSync(pre), false);
+	assert.equal(existsSync(push), true);
+	writeFileSync(config, "export default { hooks: false };");
+	assert.equal(pt("hook", "pre-push").status, 0);
+	assert.equal(pt("prepare").status, 0);
+	assert.equal(existsSync(push), false);
+	assert.equal(readFileSync(custom, "utf8"), "echo custom\n");
+});
+
 test("lint fails when every check is skipped", t => {
 	const { pt } = project(t);
 	const result = pt("lint");

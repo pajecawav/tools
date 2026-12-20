@@ -31,7 +31,7 @@ export const init: CommandDef = defineCommand({
 			.catch(() => process.exit(1));
 
 		consola.info("Initializing hooks...");
-		initHooks();
+		await initHooks();
 
 		consola.info(`Initializing ${formatter}...`);
 		const initFormatter = formatter === "oxfmt" ? initOxfmt : initPrettier;

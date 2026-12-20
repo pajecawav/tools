@@ -1,5 +1,6 @@
 import type { ResolvedConfig } from "c12";
 import { loadConfig as c12LoadConfig } from "c12";
+import type { HooksConfig } from "./tools/hooks/index.js";
 import type { StagedConfig } from "./tools/lint-staged/index.js";
 
 export interface ExtraCheck {
@@ -23,6 +24,7 @@ export interface LintConfig {
 }
 
 export interface ToolsConfig {
+	hooks?: HooksConfig;
 	staged?: StagedConfig;
 	lint: LintConfig;
 	/** Require a changeset on every commit (see `pt staged`). */
