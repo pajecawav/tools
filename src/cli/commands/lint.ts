@@ -10,6 +10,7 @@ import { planTypecheck } from "./typecheck.js";
 interface LintArgs extends ArgsDef {
 	fix: { type: "boolean"; description: string };
 	list: { type: "boolean"; description: string };
+	only: { type: "string"; description: string };
 }
 
 interface Step {
@@ -59,12 +60,44 @@ const planChecks = (project: Project, config: LintConfig, fix: boolean): Step[] 
 	];
 };
 
+// Citty retains only the last occurrence of a string option.
+const selectedNames = (flag: string, rawArgs: string[], checks: Step[]): Set<string> => {
+	const known = new Set(checks.map(check => check.label));
+	const names = new Set<string>();
+	for (const [index, arg] of rawArgs.entries()) {
+		if (arg === "--") {
+			break;
+		}
+		if (arg !== flag && !arg.startsWith(`${flag}=`)) {
+			continue;
+		}
+		const value = arg === flag ? rawArgs[index + 1] : arg.slice(flag.length + 1);
+		for (const part of (value ?? "").split(",")) {
+			const name = part.trim();
+			if (!name || name.startsWith("--")) {
+				throw new Error(`${flag} requires a check name`);
+			}
+			if (!known.has(name)) {
+				throw new Error(
+					`Unknown lint check "${name}". Available: ${[...known].join(", ")}`,
+				);
+			}
+			names.add(name);
+		}
+	}
+	return names;
+};
+
 export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 	meta: {
 		name: "lint",
 		description: "Run project checks",
 	},
 	args: {
+		only: {
+			type: "string",
+			description: "Run only these named checks (comma-separated or repeated)",
+		},
 		list: {
 			type: "boolean",
 			description: "Show checks, commands and skip reasons without running them",
@@ -74,9 +107,11 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 			description: "Run configured fixes, apply safe Oxlint fixes and format before checking",
 		},
 	},
-	async run({ args }) {
+	async run({ args, rawArgs }) {
 		const { config } = await loadConfig();
-		const checks = planChecks(getProject(), config.lint, args.fix === true);
+		const plan = planChecks(getProject(), config.lint, args.fix === true);
+		const only = selectedNames("--only", rawArgs, plan);
+		const checks = plan.filter(({ label }) => !only.size || only.has(label));
 		const fixes = checks.flatMap(({ label, fix }) =>
 			fix ? [{ label: `${label}:fix`, task: fix, writes: true }] : [],
 		);
@@ -84,7 +119,7 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 		if (args.list) {
 			for (const { label, task } of steps) {
 				const detail = "command" in task ? task.command : `skipped (${task.skipReason})`;
-				consola.log(`${label}: ${detail}`);
+				process.stdout.write(`${label}: ${detail}\n`);
 			}
 			return;
 		}
@@ -116,6 +151,6 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 			process.exit(1);
 		}
 
-		consola.success(`Lint passed (${passed} tasks)`);
+		consola.success(`Lint passed (${passed} ${passed === 1 ? "task" : "tasks"})`);
 	},
 });

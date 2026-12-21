@@ -148,6 +148,35 @@ test("lint --list previews the real commands and skipped steps without executing
 	assert.equal(existsSync(join(cwd, "checked")), false);
 });
 
+test("lint --only limits both checks and fixes and validates names before writing", t => {
+	const { cwd, pt } = project(t, { devDependencies: { oxlint: "*", oxfmt: "*" } });
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: {
+		typecheck: "echo types >> log",
+		extra: {
+			"go-vet": { check: "test -f fixed && echo go >> log", fix: "touch fixed" },
+			other: { check: "exit 1", fix: "touch wrong" }
+		}
+	} };`,
+	);
+	const typo = pt("lint", "--fix", "--only", "go-vet,typo");
+	assert.equal(typo.status, 1);
+	assert.match(typo.stderr, /Unknown lint check "typo"/);
+	assert.equal(pt("lint", "--only", "--fix").status, 1);
+	assert.equal(existsSync(join(cwd, "fixed")), false);
+	const selected = pt("lint", "--only", "go-vet", "--fix");
+	assert.equal(selected.status, 0, selected.stdout + selected.stderr);
+	assert.equal(readFileSync(join(cwd, "log"), "utf8"), "go\n");
+	assert.equal(existsSync(join(cwd, "wrong")), false);
+	const list = pt("lint", "--only=typecheck", "--only", "go-vet,typecheck", "--list");
+	assert.equal(list.status, 0, list.stderr);
+	assert.equal(
+		list.stdout.trim(),
+		"typecheck: echo types >> log\ngo-vet: test -f fixed && echo go >> log",
+	);
+});
+
 test("lint --fix fixes and formats before typechecking, without swallowing failures", t => {
 	const { cwd, pt, env } = project(t, {
 		type: "module",

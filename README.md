@@ -38,6 +38,9 @@ Husky dependency until they upgrade.
   the current distribution.
 - `pt lint --list` shows the planned commands and reasons for skipped checks.
   Add `--fix` to preview fixes in execution order. Neither form runs any tasks.
+- `pt lint --only go-vet` runs a single check. Select built-ins and extras by
+  name, e.g. `--only format,typecheck` or `--only format --only typecheck`.
+  This also limits `--fix` and `--list`. Unknown names fail before any task runs.
 - `pt lint --fix` runs configured extra fixes, applies safe Oxlint fixes, then writes formatting changes
   with Oxfmt or Prettier. Typechecking and publint run on the updated files.
   Any failing step still fails the command.
