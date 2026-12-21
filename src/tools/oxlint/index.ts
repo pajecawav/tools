@@ -10,7 +10,7 @@ const CONFIG_TEMPLATE = `
 import { defineOxlintConfig } from "@pajecawav/tools";
 
 export default defineOxlintConfig();
-`.trim();
+`.trimStart();
 
 const defaultConfig: OxlintConfig = {
 	plugins: ["unicorn", "typescript", "oxc"],

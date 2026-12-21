@@ -13,6 +13,10 @@ pnpm exec pt init
 `.husky/pre-commit`. Choose Prettier if the project uses `prettier` instead of `oxfmt`.
 Keep just one formatter in the manifest: `oxfmt` takes precedence when both are present.
 
+Use `pt init --yes` (or `-y`) to skip prompts. It uses the formatter declared
+in the project, defaulting to Oxfmt. Existing configs are preserved. If you run
+it before `git init`, run `pt prepare` afterwards to install the hooks.
+
 Add these scripts to `package.json`:
 
 ```json

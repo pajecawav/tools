@@ -10,7 +10,7 @@ const CONFIG_TEMPLATE = `
 import { definePrettierConfig } from "@pajecawav/tools";
 
 export default definePrettierConfig();
-`.trim();
+`.trimStart();
 
 export const definePrettierConfig = (config?: Config): Config => {
 	return defu(config, defaultConfig);

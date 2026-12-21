@@ -435,6 +435,31 @@ test("format --check fails if the project's formatter cannot start", t => {
 	assert.match(result.stderr, /missing-formatter/);
 });
 
+test("init --yes scaffolds before git init, then installs hooks without overwriting configs", t => {
+	const { cwd, git, pt } = project(t);
+	const result = pt("init", "--yes");
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.match(readFileSync(join(cwd, "oxfmt.config.ts"), "utf8"), /defineOxfmtConfig\(\);\n$/);
+	assert.match(readFileSync(join(cwd, "oxlint.config.ts"), "utf8"), /defineOxlintConfig\(\);\n$/);
+	assert.equal(existsSync(join(cwd, ".husky")), false);
+	git("init", "-q");
+	writeFileSync(join(cwd, "oxfmt.config.ts"), "export default {};\n");
+	assert.equal(pt("init", "-y").status, 0);
+	assert.equal(readFileSync(join(cwd, "oxfmt.config.ts"), "utf8"), "export default {};\n");
+	assert.match(readFileSync(join(cwd, ".husky/pre-commit"), "utf8"), /pt hook pre-commit/);
+});
+
+test("init --yes follows formatter detection and respects disabled hooks", t => {
+	const { cwd, git, pt } = project(t, { devDependencies: { prettier: "*" } });
+	git("init", "-q");
+	writeFileSync(join(cwd, "tools.config.ts"), "export default { hooks: false };");
+	const result = pt("init", "--yes");
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.match(readFileSync(join(cwd, "prettier.config.ts"), "utf8"), /definePrettierConfig/);
+	assert.equal(existsSync(join(cwd, "oxfmt.config.ts")), false);
+	assert.equal(existsSync(join(cwd, ".husky")), false);
+});
+
 test("init changesets creates a usable setup and preserves overrides on rerun", t => {
 	const { cwd, git, pt, env } = project(t, {
 		name: "sample",

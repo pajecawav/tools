@@ -10,7 +10,7 @@ const CONFIG_TEMPLATE = `
 import { defineOxfmtConfig } from "@pajecawav/tools";
 
 export default defineOxfmtConfig();
-`.trim();
+`.trimStart();
 
 const defaultConfig: OxfmtConfig = {
 	printWidth: 100,
