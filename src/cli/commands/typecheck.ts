@@ -1,16 +1,15 @@
 import { defineCommand, type CommandDef } from "citty";
 import { consola } from "consola";
-import { resolvePackageBin, runTask, type TaskResult } from "#/src/cli/run.js";
+import { packageTask, shellTask, type PlannedTask } from "#/src/cli/run.js";
 import { loadConfig, type LintConfig } from "#/src/config.js";
 import { getProject, resolveTypecheck, type Project } from "#/src/utils.js";
 
-type TypecheckStep = { task: Promise<TaskResult> } | { task: null; skipReason: string };
+type TypecheckStep = PlannedTask | { skipReason: string };
 
-export const runTypecheck = (project: Project, lint: LintConfig): TypecheckStep => {
+export const planTypecheck = (project: Project, lint: LintConfig): TypecheckStep => {
 	const command = resolveTypecheck(project, lint.typecheck);
 	if (command === null) {
 		return {
-			task: null,
 			skipReason:
 				lint.typecheck === false
 					? "disabled in tools.config.ts"
@@ -18,12 +17,9 @@ export const runTypecheck = (project: Project, lint: LintConfig): TypecheckStep 
 		};
 	}
 
-	return {
-		task:
-			typeof command === "string"
-				? runTask("typecheck", command, [], { shell: true })
-				: runTask("typecheck", resolvePackageBin("typescript", "tsc"), command),
-	};
+	return typeof command === "string"
+		? shellTask(command)
+		: packageTask("typescript", command, "tsc");
 };
 
 export const typecheck: CommandDef = defineCommand({
@@ -33,14 +29,14 @@ export const typecheck: CommandDef = defineCommand({
 	},
 	async run() {
 		const { config } = await loadConfig();
-		const step = runTypecheck(getProject(), config.lint);
-		if (!step.task) {
+		const step = planTypecheck(getProject(), config.lint);
+		if ("skipReason" in step) {
 			consola.error(`Cannot run typecheck: ${step.skipReason}`);
 			process.exitCode = 1;
 			return;
 		}
 
-		const { exitCode } = await step.task;
+		const { exitCode } = await step.run("typecheck");
 		if (exitCode === 0) {
 			consola.success("Typecheck passed");
 		}

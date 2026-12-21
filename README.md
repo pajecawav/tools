@@ -36,6 +36,8 @@ Husky dependency until they upgrade.
   reported; failed checks and runs with zero checks return a nonzero exit code.
   Install `publint` in publishable projects and build before linting so it checks
   the current distribution.
+- `pt lint --list` shows the planned commands and reasons for skipped checks.
+  Add `--fix` to preview fixes in execution order. Neither form runs any tasks.
 - `pt lint --fix` runs configured extra fixes, applies safe Oxlint fixes, then writes formatting changes
   with Oxfmt or Prettier. Typechecking and publint run on the updated files.
   Any failing step still fails the command.

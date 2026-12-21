@@ -41,6 +41,21 @@ export interface TaskResult {
 	exitCode: number;
 }
 
+export interface PlannedTask {
+	command: string;
+	run: (label: string) => Promise<TaskResult>;
+}
+
+export const packageTask = (pkg: string, args: string[] = [], bin: string = pkg): PlannedTask => ({
+	command: [bin, ...args].join(" "),
+	run: label => runTask(label, resolvePackageBin(pkg, bin), args),
+});
+
+export const shellTask = (command: string): PlannedTask => ({
+	command,
+	run: label => runTask(label, command, [], { shell: true }),
+});
+
 interface RunTaskOptions {
 	shell?: boolean;
 }

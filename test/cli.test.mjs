@@ -120,6 +120,34 @@ test("lint fails when every check is skipped", t => {
 	assert.match(result.stderr, /No lint tasks ran/);
 });
 
+test("lint --list previews the real commands and skipped steps without executing fixes or checks", t => {
+	const { cwd, pt } = project(t, {
+		private: true,
+		devDependencies: { oxlint: "*", prettier: "*", typescript: "*" },
+	});
+	writeFileSync(join(cwd, "tsconfig.json"), '{"references":[{"path":"./app"}]}');
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: { extra: {
+		schema: { check: "touch checked", fix: "touch fixed" }
+	} } };`,
+	);
+	const normal = pt("lint", "--list");
+	assert.equal(normal.status, 0, normal.stderr);
+	assert.match(normal.stdout, /format: prettier --check/);
+	assert.match(normal.stdout, /typecheck: tsc -b --noEmit/);
+	assert.match(normal.stdout, /publint: skipped \(disabled for private packages\)/);
+	assert.doesNotMatch(normal.stdout, /touch fixed/);
+	const planned = pt("lint", "--fix", "--list");
+	assert.equal(planned.status, 0, planned.stderr);
+	assert.match(
+		planned.stdout,
+		/schema:fix: touch fixed.*oxlint: oxlint --fix.*format: prettier --write.*schema: touch checked/s,
+	);
+	assert.equal(existsSync(join(cwd, "fixed")), false);
+	assert.equal(existsSync(join(cwd, "checked")), false);
+});
+
 test("lint --fix fixes and formats before typechecking, without swallowing failures", t => {
 	const { cwd, pt, env } = project(t, {
 		type: "module",
