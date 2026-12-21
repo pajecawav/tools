@@ -41,6 +41,9 @@ Husky dependency until they upgrade.
 - `pt lint --only go-vet` runs a single check. Select built-ins and extras by
   name, e.g. `--only format,typecheck` or `--only format --only typecheck`.
   This also limits `--fix` and `--list`. Unknown names fail before any task runs.
+- `pt lint --skip typecheck` excludes a check and any associated fix for this run.
+  Use `--skip typecheck,publint` or repeat the option. Choose either `--only`
+  or `--skip`. Use `--list` with either to preview the selection.
 - `pt lint --fix` runs configured extra fixes, applies safe Oxlint fixes, then writes formatting changes
   with Oxfmt or Prettier. Typechecking and publint run on the updated files.
   Any failing step still fails the command.

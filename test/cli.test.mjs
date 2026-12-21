@@ -177,6 +177,35 @@ test("lint --only limits both checks and fixes and validates names before writin
 	);
 });
 
+test("lint --skip excludes built-ins, extra checks and their fixes for one run only", t => {
+	const { cwd, pt } = project(t);
+	writeFileSync(
+		join(cwd, "tools.config.ts"),
+		`export default { lint: {
+		typecheck: "exit 1",
+		extra: {
+			schema: { check: "exit 2", fix: "touch fixed" },
+			remaining: "echo ran >> log"
+		}
+	} };`,
+	);
+	for (const flags of [
+		["--skip", "typo"],
+		["--skip="],
+		["--skip", "typecheck", "--only", "remaining"],
+	]) {
+		const invalid = pt("lint", "--fix", ...flags);
+		assert.equal(invalid.status, 1);
+		assert.equal(existsSync(join(cwd, "log")), false);
+	}
+	const result = pt("lint", "--fix", "--skip", "typecheck", "--skip=schema");
+	assert.equal(result.status, 0, result.stdout + result.stderr);
+	assert.equal(readFileSync(join(cwd, "log"), "utf8"), "ran\n");
+	assert.equal(existsSync(join(cwd, "fixed")), false);
+	assert.match(pt("lint", "--skip", "typecheck,schema,remaining").stderr, /No lint tasks ran/);
+	assert.match(pt("lint").stderr, /Failed: typecheck, schema/);
+});
+
 test("lint --fix fixes and formats before typechecking, without swallowing failures", t => {
 	const { cwd, pt, env } = project(t, {
 		type: "module",

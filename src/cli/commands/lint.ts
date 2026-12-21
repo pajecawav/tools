@@ -11,6 +11,7 @@ interface LintArgs extends ArgsDef {
 	fix: { type: "boolean"; description: string };
 	list: { type: "boolean"; description: string };
 	only: { type: "string"; description: string };
+	skip: { type: "string"; description: string };
 }
 
 interface Step {
@@ -61,16 +62,22 @@ const planChecks = (project: Project, config: LintConfig, fix: boolean): Step[] 
 };
 
 // Citty retains only the last occurrence of a string option.
-const selectedNames = (flag: string, rawArgs: string[], checks: Step[]): Set<string> => {
+const selectChecks = (rawArgs: string[], checks: Step[]): Step[] => {
 	const known = new Set(checks.map(check => check.label));
 	const names = new Set<string>();
+	let filter: string | undefined;
 	for (const [index, arg] of rawArgs.entries()) {
 		if (arg === "--") {
 			break;
 		}
-		if (arg !== flag && !arg.startsWith(`${flag}=`)) {
+		const flag = arg.split("=", 1)[0];
+		if (flag !== "--only" && flag !== "--skip") {
 			continue;
 		}
+		if (filter && filter !== flag) {
+			throw new Error("Use either --only or --skip, not both");
+		}
+		filter = flag;
 		const value = arg === flag ? rawArgs[index + 1] : arg.slice(flag.length + 1);
 		for (const part of (value ?? "").split(",")) {
 			const name = part.trim();
@@ -85,7 +92,9 @@ const selectedNames = (flag: string, rawArgs: string[], checks: Step[]): Set<str
 			names.add(name);
 		}
 	}
-	return names;
+	return checks.filter(({ label }) =>
+		filter === "--only" ? names.has(label) : !names.has(label),
+	);
 };
 
 export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
@@ -97,6 +106,10 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 		only: {
 			type: "string",
 			description: "Run only these named checks (comma-separated or repeated)",
+		},
+		skip: {
+			type: "string",
+			description: "Exclude these named checks (comma-separated or repeated)",
 		},
 		list: {
 			type: "boolean",
@@ -110,8 +123,7 @@ export const lint: CommandDef<LintArgs> = defineCommand<LintArgs>({
 	async run({ args, rawArgs }) {
 		const { config } = await loadConfig();
 		const plan = planChecks(getProject(), config.lint, args.fix === true);
-		const only = selectedNames("--only", rawArgs, plan);
-		const checks = plan.filter(({ label }) => !only.size || only.has(label));
+		const checks = selectChecks(rawArgs, plan);
 		const fixes = checks.flatMap(({ label, fix }) =>
 			fix ? [{ label: `${label}:fix`, task: fix, writes: true }] : [],
 		);
